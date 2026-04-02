@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>21 — Two Player</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Crimson+Pro:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+:root{
+  --gold:#c9a84c;
+  --gold-light:#e8c96a;
+  --gold-dark:#7a5c10;
+  --gold-dim:rgba(201,168,76,0.18);
+  --card-bg:#fdfaf4;
+  --card-border:#e0d8c8;
+  --charcoal:#1e1e1e;
+  --charcoal2:#2a2a2a;
+  --text:#f0ead8;
+  --muted:#9a8a6a;
+  --wood1:#2c1a0e;
+  --wood2:#3d2410;
+  --wood3:#4e2e14;
+}
+
+/* ── Room background ── */
+body{
+  font-family:'Crimson Pro',serif;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:2rem 1rem;
+  color:var(--text);
+  position:relative;
+  overflow-x:hidden;
+  background: var(--wood1);
+}
+
+/* Wooden planks */
+.room-bg{
+  position:fixed;
+  inset:0;
+  z-index:0;
+  background-color: var(--wood1);
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 58px,
+      rgba(0,0,0,0.18) 58px,
+      rgba(0,0,0,0.18) 60px,
+      transparent 60px,
+      transparent 118px,
+      rgba(255,255,255,0.025) 118px,
+      rgba(255,255,255,0.025) 120px
+    ),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0px,
+      transparent 38px,
+      rgba(0,0,0,0.12) 38px,
+      rgba(0,0,0,0.12) 39px
+    );
+  background-size: 120px 39px;
+}
+/* Warm overhead light */
+.room-bg::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  background: radial-gradient(ellipse 70% 55% at 50% 10%, rgba(201,140,60,0.18) 0%, transparent 70%),
+              radial-gradient(ellipse 100% 40% at 50% 100%, rgba(0,0,0,0.5) 0%, transparent 70%);
+}
+/* Wall shelf / sconce hints */
+.room-decor{
+  position:fixed;
+  top:0; left:0; right:0;
+  height:52px;
+  z-index:1;
+  background: linear-gradient(180deg, rgba(20,10,4,0.9) 0%, transparent 100%);
+  border-bottom: 1px solid rgba(201,168,76,0.12);
+}
+.room-decor::before{
+  content:'✦  21  ✦';
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  font-family:'Cormorant Garamond',serif;
+  font-size:1rem;
+  letter-spacing:0.5em;
+  color:rgba(201,168,76,0.45);
+}
+
+/* ── Content ── */
+.content{
+  position:relative;
+  z-index:2;
+  width:100%;
+  max-width:580px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:0;
+  margin-top:32px;
+}
+
+/* ── Table ── */
+.table-wrap{
+  width:100%;
+  /* Oval table illusion */
+  border-radius:50% / 12%;
+  padding:2px;
+  background: linear-gradient(145deg, var(--gold-light), var(--gold-dark), var(--gold));
+  box-shadow:
+    0 24px 60px rgba(0,0,0,0.7),
+    0 4px 0 rgba(201,168,76,0.1) inset;
+}
+.table-surface{
+  border-radius:50% / 11%;
+  background: var(--charcoal);
+  background-image:
+    radial-gradient(ellipse 80% 60% at 50% 50%, #2a2a2a 0%, #111 100%);
+  padding:2rem 2.5rem 1.75rem;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  position:relative;
+  overflow:hidden;
+}
+/* Inner felt ring */
+.table-surface::before{
+  content:'';
+  position:absolute;
+  inset:8px;
+  border-radius:50% / 10%;
+  border:1px solid rgba(201,168,76,0.12);
+  pointer-events:none;
+}
+
+/* ── Screens ── */
+.screen{ display:none; flex-direction:column; gap:12px; }
+.screen.active{ display:flex; }
+
+/* ── Lobby ── */
+.lobby-title{
+  font-family:'Cormorant Garamond',serif;
+  font-size:3rem;
+  font-weight:700;
+  color:var(--gold);
+  text-align:center;
+  letter-spacing:4px;
+  line-height:1;
+  margin-bottom:4px;
+}
+.lobby-sub{
+  font-size:0.85rem;
+  text-align:center;
+  color:var(--muted);
+  letter-spacing:0.15em;
+  text-transform:uppercase;
+  margin-bottom:1rem;
+}
+.lobby-options{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+.lobby-card{
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(201,168,76,0.2);
+  border-radius:14px;
+  padding:1.25rem 1rem;
+  text-align:center;
+  cursor:pointer;
+  transition:background 0.2s, border-color 0.2s, transform 0.15s;
+}
+.lobby-card:hover{
+  background:rgba(201,168,76,0.08);
+  border-color:rgba(201,168,76,0.45);
+  transform:translateY(-2px);
+}
+.lobby-card-icon{ font-size:1.8rem; margin-bottom:6px; }
+.lobby-card-title{
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.1rem;
+  font-weight:600;
+  color:var(--gold);
+  letter-spacing:1px;
+}
+.lobby-card-desc{ font-size:0.78rem; color:var(--muted); margin-top:3px; }
+
+/* ── Online lobby ── */
+.section-title{
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.4rem;
+  font-weight:600;
+  color:var(--gold);
+  text-align:center;
+  letter-spacing:2px;
+}
+.input-row{ display:flex; gap:8px; }
+.room-input{
+  flex:1;
+  background:rgba(255,255,255,0.05);
+  border:1px solid rgba(201,168,76,0.25);
+  border-radius:50px;
+  padding:9px 16px;
+  color:var(--text);
+  font-family:'Crimson Pro',serif;
+  font-size:1rem;
+  letter-spacing:0.12em;
+  text-transform:uppercase;
+  outline:none;
+}
+.room-input::placeholder{ color:var(--muted); text-transform:none; letter-spacing:0; }
+.room-input:focus{ border-color:rgba(201,168,76,0.5); }
+
+.divider-or{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  color:var(--muted);
+  font-size:0.78rem;
+  letter-spacing:0.1em;
+}
+.divider-or::before,.divider-or::after{
+  content:'';
+  flex:1;
+  height:1px;
+  background:rgba(201,168,76,0.15);
+}
+
+.status-box{
+  background:rgba(0,0,0,0.3);
+  border:1px solid rgba(201,168,76,0.15);
+  border-radius:10px;
+  padding:10px 14px;
+  font-size:0.85rem;
+  color:var(--muted);
+  text-align:center;
+  min-height:40px;
+}
+.status-box .room-code{
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.6rem;
+  font-weight:700;
+  color:var(--gold);
+  letter-spacing:6px;
+  display:block;
+  margin:4px 0;
+}
+
+/* ── Player zones ── */
+.player-zone{
+  border:1px solid rgba(201,168,76,0.1);
+  border-radius:14px;
+  padding:0.9rem 1rem;
+  transition:border-color 0.2s, background 0.2s;
+  background:rgba(255,255,255,0.02);
+}
+.player-zone.active{
+  border-color:rgba(201,168,76,0.45);
+  background:rgba(201,168,76,0.04);
+}
+.zone-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:8px;
+}
+.player-name{
+  font-family:'Cormorant Garamond',serif;
+  font-size:1rem;
+  font-weight:600;
+  letter-spacing:1px;
+  color:var(--muted);
+  text-transform:uppercase;
+}
+.player-zone.active .player-name{ color:var(--gold); }
+
+.badges{ display:flex; align-items:center; gap:6px; }
+.badge{
+  font-size:0.65rem;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:0.1em;
+  border-radius:50px;
+  padding:2px 9px;
+  border:1px solid;
+}
+.badge-turn{ background:rgba(201,168,76,0.12); border-color:rgba(201,168,76,0.4); color:var(--gold); }
+.badge-stayed{ background:rgba(41,128,185,0.12); border-color:rgba(41,128,185,0.35); color:#7fb3d3; }
+.score-pill{
+  font-family:'Cormorant Garamond',serif;
+  font-size:0.9rem;
+  font-weight:600;
+  background:rgba(0,0,0,0.35);
+  border:1px solid rgba(201,168,76,0.2);
+  border-radius:50px;
+  padding:2px 12px;
+  color:var(--gold);
+}
+
+/* ── Cards ── */
+.hand{
+  display:flex;
+  min-height:82px;
+  align-items:center;
+}
+.card{
+  width:58px;
+  height:82px;
+  border-radius:8px;
+  border:1px solid var(--card-border);
+  background:var(--card-bg);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  margin-left:-14px;
+  position:relative;
+  animation:deal 0.35s cubic-bezier(0.34,1.56,0.64,1) both;
+  box-shadow:1px 2px 10px rgba(0,0,0,0.5);
+}
+.card:first-child{ margin-left:0; }
+@keyframes deal{
+  from{transform:translateY(-28px) scale(0.82) rotate(-5deg);opacity:0;}
+  to{transform:translateY(0) scale(1) rotate(0deg);opacity:1;}
+}
+.inner-border{
+  position:absolute;
+  inset:4px;
+  border-radius:5px;
+  border:0.75px solid var(--gold);
+  opacity:0.45;
+  pointer-events:none;
+}
+.card-num{
+  font-family:'Cormorant Garamond',serif;
+  font-weight:700;
+  font-size:32px;
+  color:var(--gold-dark);
+  line-height:1;
+  position:relative;
+  z-index:1;
+}
+.card.hidden{ background:var(--charcoal2); border-color:#111; }
+.card.hidden .inner-border{ opacity:0.18; }
+.card.hidden::after{
+  content:'';
+  width:8px; height:8px;
+  border-radius:50%;
+  background:rgba(201,168,76,0.18);
+  position:absolute;
+}
+
+/* ── Deck info ── */
+.deck-row{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  font-size:0.78rem;
+  color:var(--muted);
+}
+.deck-row span{ color:var(--gold); font-weight:600; font-family:'Cormorant Garamond',serif; font-size:1rem; }
+
+/* ── Divider ── */
+.hr{ border:none; border-top:1px solid rgba(201,168,76,0.1); }
+
+/* ── Status ── */
+#game-status{
+  text-align:center;
+  font-size:0.88rem;
+  color:var(--muted);
+  min-height:1.2rem;
+}
+
+/* ── Result ── */
+#result-banner{
+  display:none;
+  flex-direction:column;
+  align-items:center;
+  gap:5px;
+  text-align:center;
+  animation:pop 0.4s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes pop{
+  from{transform:scale(0.8);opacity:0;}
+  to{transform:scale(1);opacity:1;}
+}
+#result-banner h2{
+  font-family:'Cormorant Garamond',serif;
+  font-size:2rem;
+  font-weight:700;
+  color:var(--gold);
+  letter-spacing:2px;
+}
+#result-banner p{ font-size:0.83rem; color:var(--muted); }
+
+/* ── Buttons ── */
+.actions{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.btn{
+  font-family:'Crimson Pro',serif;
+  font-size:0.95rem;
+  font-weight:500;
+  padding:8px 22px;
+  border-radius:50px;
+  border:none;
+  cursor:pointer;
+  transition:transform 0.13s, opacity 0.13s;
+  letter-spacing:0.05em;
+}
+.btn:hover:not(:disabled){ transform:translateY(-2px); }
+.btn:active:not(:disabled){ transform:scale(0.96); }
+.btn:disabled{ opacity:0.35; cursor:not-allowed; }
+.btn-gold{ background:var(--gold); color:#2a1800; font-weight:600; }
+.btn-hit{ background:#2d6a45; color:#c8f0d8; }
+.btn-stay{ background:#1e3f6e; color:#a8c8f0; }
+.btn-ghost{ background:rgba(255,255,255,0.07); color:var(--text); border:1px solid rgba(255,255,255,0.15); }
+.btn-sm{ padding:6px 16px; font-size:0.82rem; }
+</style>
+</head>
+<body>
+
+<div class="room-bg"></div>
+<div class="room-decor"></div>
+
+<div class="content">
+
+  <!-- ═══════════ LOBBY SCREEN ═══════════ -->
+  <div class="screen active" id="screen-lobby">
+    <div class="table-wrap">
+      <div class="table-surface">
+        <div class="lobby-title">21</div>
+        <div class="lobby-sub">Choose how you want to play</div>
+        <div class="lobby-options">
+          <div class="lobby-card" onclick="startLocalGame()">
+            <div class="lobby-card-icon">🪑</div>
+            <div class="lobby-card-title">Pass & Play</div>
+            <div class="lobby-card-desc">Two players, one device</div>
+          </div>
+          <div class="lobby-card" onclick="showScreen('screen-online')">
+            <div class="lobby-card-icon">🌐</div>
+            <div class="lobby-card-title">Online</div>
+            <div class="lobby-card-desc">Join via room code</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ ONLINE LOBBY ═══════════ -->
+  <div class="screen" id="screen-online">
+    <div class="table-wrap">
+      <div class="table-surface">
+        <div class="section-title">Online Game</div>
+
+        <div class="actions">
+          <button class="btn btn-gold" onclick="createRoom()">Create Room</button>
+        </div>
+
+        <div class="divider-or">or join existing</div>
+
+        <div class="input-row">
+          <input class="room-input" id="join-code-input" placeholder="Enter room code" maxlength="6"/>
+          <button class="btn btn-ghost" onclick="joinRoom()">Join</button>
+        </div>
+
+        <div class="status-box" id="online-status">
+          Waiting for action…
+        </div>
+
+        <hr class="hr"/>
+        <div class="actions">
+          <button class="btn btn-ghost btn-sm" onclick="showScreen('screen-lobby')">← Back</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ GAME SCREEN (pass & play + online shared) ═══════════ -->
+  <div class="screen" id="screen-game">
+    <div class="table-wrap">
+      <div class="table-surface">
+
+        <!-- P2 zone -->
+        <div class="player-zone" id="zone-p2">
+          <div class="zone-header">
+            <span class="player-name" id="name-p2">Player 2</span>
+            <div class="badges">
+              <span class="badge badge-turn"   id="turn-p2"   style="display:none">Turn</span>
+              <span class="badge badge-stayed" id="stayed-p2" style="display:none">Stayed</span>
+              <span class="score-pill"         id="score-p2">—</span>
+            </div>
+          </div>
+          <div class="hand" id="hand-p2"></div>
+        </div>
+
+        <hr class="hr"/>
+
+        <div class="deck-row">Cards left: <span id="deck-count">11</span></div>
+        <div id="game-status">—</div>
+        <div id="result-banner">
+          <h2 id="result-title"></h2>
+          <p  id="result-detail"></p>
+        </div>
+
+        <hr class="hr"/>
+
+        <!-- P1 zone -->
+        <div class="player-zone" id="zone-p1">
+          <div class="zone-header">
+            <span class="player-name" id="name-p1">Player 1</span>
+            <div class="badges">
+              <span class="badge badge-turn"   id="turn-p1"   style="display:none">Turn</span>
+              <span class="badge badge-stayed" id="stayed-p1" style="display:none">Stayed</span>
+              <span class="score-pill"         id="score-p1">—</span>
+            </div>
+          </div>
+          <div class="hand" id="hand-p1"></div>
+        </div>
+
+        <div class="actions" id="game-actions">
+          <button class="btn btn-hit"   id="btn-hit"   onclick="doHit()">Hit</button>
+          <button class="btn btn-stay"  id="btn-stay"  onclick="doStay()">Stay</button>
+          <button class="btn btn-ghost btn-sm" id="btn-menu" onclick="goLobby()" style="display:none">Menu</button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div><!-- /content -->
+
+<script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.7.5/dist/socket.io.min.js"></script>
+<script>
+// ═══════════════════════════════════════════
+//  SCREEN MANAGEMENT
+// ═══════════════════════════════════════════
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ═══════════════════════════════════════════
+//  GAME STATE
+// ═══════════════════════════════════════════
+const TOTAL = 11;
+let deck=[], hands=[[],[]], scores=[0,0];
+let currentPlayer=0, gameOn=false;
+let lastActionWasStay=false, prevStayedPlayer=-1;
+let mode='local'; // 'local' or 'online'
+let myPlayerIdx = 0; // for online: which player am I
+
+// ─── Helpers ───
+function buildDeck(){
+  deck=[];
+  for(let i=1;i<=TOTAL;i++) deck.push(i);
+  for(let i=deck.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [deck[i],deck[j]]=[deck[j],deck[i]];
+  }
+}
+function drawCard(){ return deck.length>0?deck.pop():null; }
+
+function cardEl(num, hidden=false){
+  const el=document.createElement('div');
+  el.className='card'+(hidden?' hidden':'');
+  el.innerHTML='<div class="inner-border"></div>'+(hidden?'':'<div class="card-num">'+num+'</div>');
+  el.dataset.num=num;
+  return el;
+}
+function revealFirstCard(p){
+  const h=document.getElementById('hand-p'+(p+1));
+  const first=h.querySelector('.card.hidden');
+  if(first){
+    first.classList.remove('hidden');
+    first.innerHTML='<div class="inner-border"></div><div class="card-num">'+first.dataset.num+'</div>';
+  }
+}
+function setStatus(msg){ document.getElementById('game-status').textContent=msg; }
+function setDeck(){ document.getElementById('deck-count').textContent=deck.length; }
+function updateScores(){
+  for(let p=0;p<2;p++){
+    scores[p]=hands[p].reduce((a,b)=>a+b,0);
+    document.getElementById('score-p'+(p+1)).textContent=gameOn?scores[p]:'—';
+  }
+}
+function refreshBadges(){
+  for(let p=0;p<2;p++){
+    const active=gameOn&&currentPlayer===p;
+    const stayed=prevStayedPlayer===p;
+    document.getElementById('turn-p'+(p+1)).style.display=active?'inline':'none';
+    document.getElementById('stayed-p'+(p+1)).style.display=stayed?'inline':'none';
+    document.getElementById('zone-p'+(p+1)).classList.toggle('active',active);
+  }
+}
+function setGameActions(state){
+  const hit=document.getElementById('btn-hit');
+  const stay=document.getElementById('btn-stay');
+  const menu=document.getElementById('btn-menu');
+  if(state==='play'){
+    hit.style.display='inline-block'; stay.style.display='inline-block'; menu.style.display='none';
+    // In online mode, disable buttons if it's not my turn
+    const myTurn = mode==='local' || currentPlayer===myPlayerIdx;
+    hit.disabled=!myTurn; stay.disabled=!myTurn;
+  } else if(state==='end'){
+    hit.style.display='none'; stay.style.display='none'; menu.style.display='inline-block';
+  }
+}
+
+// ─── Start local game ───
+function startLocalGame(){
+  mode='local';
+  document.getElementById('name-p1').textContent='Player 1';
+  document.getElementById('name-p2').textContent='Player 2';
+  initGame();
+  showScreen('screen-game');
+}
+
+function initGame(){
+  buildDeck();
+  hands=[[],[]]; scores=[0,0];
+  lastActionWasStay=false; prevStayedPlayer=-1; gameOn=true;
+  document.getElementById('hand-p1').innerHTML='';
+  document.getElementById('hand-p2').innerHTML='';
+  document.getElementById('result-banner').style.display='none';
+  document.getElementById('game-status').style.display='block';
+  for(let p=0;p<2;p++){
+    const c=drawCard(); hands[p].push(c);
+    document.getElementById('hand-p'+(p+1)).appendChild(cardEl(c,true));
+  }
+  setDeck(); updateScores();
+  currentPlayer=Math.random()<0.5?0:1;
+  refreshBadges();
+  setStatus('Player '+(currentPlayer+1)+' goes first.');
+  setGameActions('play');
+}
+
+// ─── Actions ───
+function doHit(){
+  if(!gameOn) return;
+  if(mode==='online' && currentPlayer!==myPlayerIdx) return;
+
+  if(mode==='online'){
+    socket.emit('action',{room:currentRoom, type:'hit'});
+    return;
+  }
+  applyHit();
+}
+
+function doStay(){
+  if(!gameOn) return;
+  if(mode==='online' && currentPlayer!==myPlayerIdx) return;
+
+  if(mode==='online'){
+    socket.emit('action',{room:currentRoom, type:'stay'});
+    return;
+  }
+  applyStay();
+}
+
+function applyHit(cardNum){
+  const c = cardNum !== undefined ? cardNum : drawCard();
+  if(c===null){ endGame(); return; }
+  hands[currentPlayer].push(c);
+  document.getElementById('hand-p'+(currentPlayer+1)).appendChild(cardEl(c,false));
+  lastActionWasStay=false; prevStayedPlayer=-1;
+  setDeck(); updateScores();
+  if(deck.length===0){ endGame(); return; }
+  currentPlayer=(currentPlayer+1)%2;
+  refreshBadges();
+  setStatus("Player "+(currentPlayer+1)+"'s turn.");
+  setGameActions('play');
+}
+
+function applyStay(){
+  if(lastActionWasStay && prevStayedPlayer!==currentPlayer){ endGame(); return; }
+  lastActionWasStay=true; prevStayedPlayer=currentPlayer;
+  const next=(currentPlayer+1)%2;
+  currentPlayer=next;
+  refreshBadges();
+  setStatus("Player "+(currentPlayer+1)+"'s turn.");
+  setGameActions('play');
+}
+
+function endGame(){
+  gameOn=false;
+  revealFirstCard(0); revealFirstCard(1);
+  updateScores();
+  prevStayedPlayer=-1; refreshBadges();
+
+  const s1=scores[0],s2=scores[1],b1=s1>21,b2=s2>21;
+  let title='',detail='';
+  if(b1&&b2){
+    if(s1===s2){title="It's a draw!";detail='Both busted with '+s1+'.';}
+    else if(s1<s2){title='Player 1 wins!';detail='Both busted — P1 ('+s1+') closer than P2 ('+s2+').';}
+    else{title='Player 2 wins!';detail='Both busted — P2 ('+s2+') closer than P1 ('+s1+').';}
+  } else if(b1){
+    title='Player 2 wins!';detail='P1 busted ('+s1+'). P2 scored '+s2+'.';
+  } else if(b2){
+    title='Player 1 wins!';detail='P2 busted ('+s2+'). P1 scored '+s1+'.';
+  } else if(s1===s2){
+    title="It's a draw!";detail='Both scored '+s1+'.';
+  } else if(s1>s2){
+    title='Player 1 wins!';detail='Player 1: '+s1+' vs Player 2: '+s2+'.';
+  } else {
+    title='Player 2 wins!';detail='Player 2: '+s2+' vs Player 1: '+s1+'.';
+  }
+  document.getElementById('result-title').textContent=title;
+  document.getElementById('result-detail').textContent=detail;
+  document.getElementById('result-banner').style.display='flex';
+  document.getElementById('game-status').style.display='none';
+  setGameActions('end');
+}
+
+function goLobby(){
+  gameOn=false;
+  if(socket&&socket.connected) socket.disconnect();
+  showScreen('screen-lobby');
+}
+
+// ═══════════════════════════════════════════
+//  ONLINE — Socket.IO
+// ═══════════════════════════════════════════
+let socket=null, currentRoom='';
+
+function getServerUrl(){
+  // If served from localhost dev server, connect there; otherwise same host
+  return window.location.hostname==='localhost'||window.location.hostname==='127.0.0.1'
+    ? 'http://localhost:3000'
+    : window.location.origin;
+}
+
+function connectSocket(callback){
+  if(socket && socket.connected){ callback && callback(); return; }
+  // Disconnect stale socket if any
+  if(socket){ socket.disconnect(); socket=null; }
+
+  setOnlineStatus('Connecting to server…');
+  socket = io(getServerUrl(), {transports:['websocket'], reconnectionAttempts:3});
+
+  socket.once('connect', ()=>{
+    setOnlineStatus('Connected.');
+    callback && callback();
+  });
+  socket.on('connect_error', ()=>{
+    setOnlineStatus('⚠ Cannot reach server.<br>Make sure <b>server.js</b> is running on port 3000.');
+  });
+  socket.on('room-created', ({room, playerIdx})=>{
+    currentRoom=room; myPlayerIdx=playerIdx;
+    setOnlineStatus('Room created!<br><span class="room-code">'+room+'</span>Share this code with Player 2. Waiting…');
+  });
+  socket.on('room-joined', ({room, playerIdx})=>{
+    currentRoom=room; myPlayerIdx=playerIdx;
+    setOnlineStatus('Joined room <b>'+room+'</b>. Waiting for game to start…');
+  });
+  socket.on('room-error', (msg)=>{ setOnlineStatus('⚠ '+msg); });
+  socket.on('game-start', (state)=>{
+    mode='online';
+    document.getElementById('name-p1').textContent = myPlayerIdx===0 ? 'You (P1)' : 'Opponent (P1)';
+    document.getElementById('name-p2').textContent = myPlayerIdx===1 ? 'You (P2)' : 'Opponent (P2)';
+    applyServerState(state);
+    showScreen('screen-game');
+  });
+  socket.on('game-state', (state)=>{ applyServerState(state); });
+  socket.on('game-over',  (state)=>{ applyServerState(state); endGame(); });
+}
+
+function setOnlineStatus(html){
+  document.getElementById('online-status').innerHTML = html;
+}
+
+function createRoom(){
+  connectSocket(()=>{ socket.emit('create-room'); });
+}
+function joinRoom(){
+  const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+  if(!code){ setOnlineStatus('Please enter a room code.'); return; }
+  connectSocket(()=>{ socket.emit('join-room', {room: code}); });
+}
+
+function applyServerState(state){
+  // Sync full game state from server
+  deck=state.deck; hands=state.hands; scores=[0,0];
+  currentPlayer=state.currentPlayer;
+  lastActionWasStay=state.lastActionWasStay;
+  prevStayedPlayer=state.prevStayedPlayer;
+  gameOn=state.gameOn;
+
+  // Rebuild hands UI
+  for(let p=0;p<2;p++){
+    const h=document.getElementById('hand-p'+(p+1));
+    h.innerHTML='';
+    state.visibleHands[p].forEach(card=>{
+      h.appendChild(cardEl(card.num, card.hidden));
+    });
+  }
+  setDeck(); updateScores(); refreshBadges();
+  setStatus(state.statusMsg||'');
+  setGameActions('play');
+}
+</script>
+</body>
+</html>
