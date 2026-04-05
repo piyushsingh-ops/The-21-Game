@@ -613,6 +613,12 @@ function connectSocket(cb){
   socket.on('game-start',function(state){
     mode='online';
     hands=state.hands;
+    // Reset UI for new game
+    document.getElementById('result-banner').style.display='none';
+    document.getElementById('game-status').style.display='block';
+    document.getElementById('hand-p1').innerHTML='';
+    document.getElementById('hand-p2').innerHTML='';
+    document.getElementById('retry-notice').textContent='';
     document.getElementById('name-p1').textContent='You';
     document.getElementById('name-p2').textContent='Opponent';
     applyServerState(state);

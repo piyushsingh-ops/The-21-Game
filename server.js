@@ -42,18 +42,17 @@ function buildDeck(){
 function initRoom(room){
   const deck = buildDeck();
   const hands = [[], []];
-  // Deal first hidden card to each player
   hands[0].push(deck.pop());
   hands[1].push(deck.pop());
-
+  const players = rooms[room] ? rooms[room].players.slice() : [null, null];
   rooms[room] = {
-    deck,
-    hands,
+    deck, hands,
     currentPlayer: Math.random() < 0.5 ? 0 : 1,
     lastActionWasStay: false,
     prevStayedPlayer: -1,
     gameOn: true,
-    players: rooms[room].players, // preserve socket list
+    players,
+    retryVotes: new Set(),
   };
   return rooms[room];
 }
@@ -155,6 +154,26 @@ io.on('connection', (socket) => {
 
     // Broadcast updated state to each player
     emitStateToAll(room);
+  });
+
+  socket.on('retry', ({ room }) => {
+    const r = rooms[room];
+    if(!r) return;
+    if(!r.retryVotes) r.retryVotes = new Set();
+    r.retryVotes.add(socket.data.playerIdx);
+    io.to(room).emit('retry-vote', { votes: r.retryVotes.size });
+    console.log('Retry vote in room', room, '— votes:', r.retryVotes.size);
+    if(r.retryVotes.size >= 2){
+      r.retryVotes = new Set();
+      // Save players before initRoom overwrites the room entry
+      const players = r.players.slice();
+      initRoom(room);
+      players.forEach((id, pIdx) => {
+        const sock = io.sockets.sockets.get(id);
+        if(sock) sock.emit('game-start', buildStateFor(room, pIdx));
+      });
+      console.log('Rematch started in room:', room);
+    }
   });
 
   socket.on('disconnect', () => {
